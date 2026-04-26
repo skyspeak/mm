@@ -1,0 +1,41 @@
+name: Meme Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_bundle:
+        description: "Directory containing admin-supplied .txt/.md/.docx context"
+        required: false
+        default: "inputs"
+      offline:
+        description: "Generate deterministic local drafts instead of calling Claude"
+        required: false
+        default: "false"
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Generate meme candidates
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          OFFLINE_FLAG=""
+          if [ "${{ github.event.inputs.offline }}" = "true" ]; then
+            OFFLINE_FLAG="--offline"
+          fi
+          python -m src.main \
+            --input-bundle "${{ github.event.inputs.input_bundle || 'inputs' }}" \
+            --dry-run \
+            $OFFLINE_FLAG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meme-candidates
+          path: output/
